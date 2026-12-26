@@ -95,7 +95,7 @@ struct
     ( Check.group "start 8x8" (fn () =>
         Check.string ("start 8x8",
           describe {cols = 8, rows = 8, white = 0wxFFFF,
-                    black = 0wxFFFF000000000000, turn = White},
+                    black = Word64.<< (0wxFFFF, 0w48), turn = White},
           describe (start {cols = 8, rows = 8})))
     ; Check.group "start 3x5" (fn () =>
         Check.string ("start 3x5",

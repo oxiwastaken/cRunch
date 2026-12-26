@@ -17,7 +17,8 @@ sig
   type move = {from : int, to : int}
 
   (* The first position. Boards are at most 8x8. *)
-  val start : {cols : int, rows : int} -> position
+  val start : {cols : int, rows : int} -> position 
+
 
   (* Every legal move, in any order. Empty once the game is over. *)
   val moves : position -> move list
@@ -41,8 +42,36 @@ struct
 
   type move = {from : int, to : int}
 
+  (* start {cols, rows}
+     REQUIRES: 1 <= cols <= 8 and 4 <= rows <= 8
+     ENSURES: returns the opening position, where
+       - cols and rows are the ones given
+       - White has a pawn on every column of rows 0 and 1
+       - Black has a pawn on every column of rows rows-2 and rows-1
+       - turn is White *)
   fun start _ = raise Fail "Board.start is not written yet"
+
+  (* moves pos
+     ENSURES: returns every legal move for the side whose turn it is, each
+     once, in any order. Returns [] if the game is over.
+     A pawn moves one row forward (White up, Black down):
+       - straight, only if that square is empty
+       - diagonally, if that square is empty or holds an enemy pawn
+     It never leaves the board, including sideways past column 0 or
+     cols-1. *)
   fun moves _ = raise Fail "Board.moves is not written yet"
+
+  (* play (pos, {from, to})
+     REQUIRES: the move is in moves pos
+     ENSURES: returns pos with the mover's pawn taken off from and put on
+     to, any enemy pawn on to removed, and the turn passed to the other
+     side. cols and rows do not change. *)
   fun play _ = raise Fail "Board.play is not written yet"
+
+  (* winner pos
+     ENSURES: returns
+       - SOME White if White has a pawn on row rows-1 or Black has no pawns
+       - SOME Black if Black has a pawn on row 0 or White has no pawns
+       - NONE otherwise *)
   fun winner _ = raise Fail "Board.winner is not written yet"
 end
