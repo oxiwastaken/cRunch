@@ -10,7 +10,11 @@ VENV_PY := $(VENV)/bin/python
 SRC      := $(wildcard engine/src/*.sml engine/src/*.mlb)
 TEST_SRC := $(wildcard engine/tests/*.sml engine/tests/*.mlb)
 
-.PHONY: check build test test-engine test-tools venv clean
+# Tests get 2 GB of memory and a minute, so a runaway one cannot freeze the
+# computer. The Python tests also set these limits themselves.
+LIMIT := ulimit -v 2097152 && timeout 60
+
+.PHONY: check build test test-engine test-tools test-slow venv clean
 .DELETE_ON_ERROR:
 
 check: build test
@@ -20,10 +24,14 @@ build: $(ENGINE) $(TESTS)
 test: test-engine test-tools
 
 test-engine: $(TESTS)
-	./$(TESTS)
+	$(LIMIT) ./$(TESTS)
 
 test-tools: $(ENGINE) $(VENV)/.ready
-	$(VENV_PY) -m unittest discover -s tools/tests -t tools
+	$(LIMIT) $(VENV_PY) -m unittest discover -s tools/tests -t tools
+
+# Not part of check: exhaustive searches of the larger boards.
+test-slow: $(VENV)/.ready
+	$(LIMIT) $(VENV_PY) -m unittest discover -v -s tools/tests -t tools -p 'slow_*.py'
 
 venv: $(VENV)/.ready
 
