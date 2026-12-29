@@ -49,7 +49,13 @@ struct
        - White has a pawn on every column of rows 0 and 1
        - Black has a pawn on every column of rows rows-2 and rows-1
        - turn is White *)
-  fun start _ = raise Fail "Board.start is not written yet"
+  fun start {cols : int, rows : int} : position = 
+    let
+      val fullRow : Word64.word = Word64.- (Word64.<< (0w1, (Word.fromInt cols)), 0w1)
+      fun rowAt (r : int) = Word64.<< (fullRow, (Word.fromInt r) * 0w8)
+    in
+      {cols = cols, rows = rows, white = fullRow + (rowAt 1), black = (rowAt (rows - 1)) + (rowAt (rows - 2)), turn = White}
+    end
 
   (* moves pos
      ENSURES: returns every legal move for the side whose turn it is, each
@@ -66,12 +72,26 @@ struct
      ENSURES: returns pos with the mover's pawn taken off from and put on
      to, any enemy pawn on to removed, and the turn passed to the other
      side. cols and rows do not change. *)
-  fun play _ = raise Fail "Board.play is not written yet"
+  fun play ({cols, rows, white, black, turn} : position, {from, to} : move) = raise Fail "Board.play is not written yet"
 
   (* winner pos
      ENSURES: returns
        - SOME White if White has a pawn on row rows-1 or Black has no pawns
        - SOME Black if Black has a pawn on row 0 or White has no pawns
        - NONE otherwise *)
-  fun winner _ = raise Fail "Board.winner is not written yet"
+  fun winner ({cols, rows, white, black, turn} : position) : side option = 
+    let
+      val fullRow : Word64.word = Word64.- (Word64.<< (0w1, (Word.fromInt cols)), 0w1)
+      fun rowAt (r : int) = Word64.<< (fullRow, (Word.fromInt r) * 0w8)
+
+      val whiteGone = case Word64.compare (white, 0w0) of EQUAL => true | _ => false
+      val blackGone = case Word64.compare (black, 0w0) of EQUAL => true | _ => false
+
+      val whiteAtEnd = case Word64.compare (Word64.andb (white, rowAt (rows - 1)), 0w0) of EQUAL => false | _ => true
+      val blackAtEnd = case Word64.compare (Word64.andb (black, rowAt 0), 0w0) of EQUAL => false | _ => true
+    in
+      if (blackGone orelse whiteAtEnd) then SOME White
+      else if (whiteGone orelse blackAtEnd) then SOME Black
+      else NONE
+    end
 end
