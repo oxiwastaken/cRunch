@@ -49,7 +49,8 @@ struct
        - White has a pawn on every column of rows 0 and 1
        - Black has a pawn on every column of rows rows-2 and rows-1
        - turn is White *)
-  fun start _ = raise Fail "Board.start is not written yet"
+  fun start {cols : int, rows : int} -> position = (fn {cols, rows} =>
+    {cols, rows, , , WHITE})
 
   (* moves pos
      ENSURES: returns every legal move for the side whose turn it is, each
