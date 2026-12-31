@@ -66,9 +66,14 @@ struct
     ; check ("no move once the game is over",
              [whiteWins, "go depth 1", "perft 1"],
              "error the game is over | 0")
+    ; Check.group "go plays a winning move" (fn () =>
+        Check.string ("go plays a winning move", "bestmove b7",
+          String.substring
+            (talk ["position start moves a2a3 h7h6 a3a4 h6h5 a4a5 h5h4 a5a6 h4g3 a6b7 g7g6",
+                   "go depth 3"], 0, 11)))
     ; check ("no moves after the end", [whiteWins ^ " h8h7"],
              "error illegal move: h8h7")
-    ; app checkFirstMove ["go movetime 100", "go depth 6"]
+    ; app checkFirstMove ["go movetime 100", "go depth 3"]
     ; app checkError
         [ "hello", "NEWGAME", "newgame now", "quit now", "position"
         , "position a2a3", "position start a2a3", "position start moves a2"
@@ -77,7 +82,8 @@ struct
         , "go", "go fast", "go depth", "go depth x", "go depth 0"
         , "go depth -1", "go depth ~1", "go depth 5x", "go depth 1 2"
         , "go movetime", "go movetime x", "go movetime 0", "go movetime -1"
-        , "go movetime 5x", "go movetime 99999999999999999999", "perft", "perft 0", "perft two"
+        , "go movetime 5x", "go movetime 99999999999999999999"
+        , "perft", "perft 0", "perft two"
         , "\000\255" ]
     )
 end

@@ -17,8 +17,7 @@ sig
   type move = {from : int, to : int}
 
   (* The first position. Boards are at most 8x8. *)
-  val start : {cols : int, rows : int} -> position 
-
+  val start : {cols : int, rows : int} -> position
 
   (* Every legal move, in any order. Empty once the game is over. *)
   val moves : position -> move list
@@ -49,14 +48,15 @@ struct
        - White has a pawn on every column of rows 0 and 1
        - Black has a pawn on every column of rows rows-2 and rows-1
        - turn is White *)
-  fun start {cols : int, rows : int} : position = 
+  fun start {cols : int, rows : int} : position =
     let
       (* row 0 with a pawn on every column, 0wx7 for 3 columns *)
       val fullRow : Word64.word = Word64.- (Word64.<< (0w1, (Word.fromInt cols)), 0w1)
       (* fullRow moved up to row r, 8 bits per row *)
       fun rowAt (r : int) = Word64.<< (fullRow, (Word.fromInt r) * 0w8)
     in
-      {cols = cols, rows = rows, white = fullRow + (rowAt 1), black = (rowAt (rows - 1)) + (rowAt (rows - 2)), turn = White}
+      {cols = cols, rows = rows, white = fullRow + (rowAt 1),
+       black = (rowAt (rows - 1)) + (rowAt (rows - 2)), turn = White}
     end
 
   (* winner pos
@@ -64,7 +64,7 @@ struct
        - SOME White if White has a pawn on row rows-1 or Black has no pawns
        - SOME Black if Black has a pawn on row 0 or White has no pawns
        - NONE otherwise *)
-  fun winner ({cols, rows, white, black, turn} : position) : side option = 
+  fun winner ({cols, rows, white, black, turn} : position) : side option =
     let
       (* row 0 with a pawn on every column, 0wx7 for 3 columns *)
       val fullRow : Word64.word = Word64.- (Word64.<< (0w1, (Word.fromInt cols)), 0w1)
@@ -73,8 +73,10 @@ struct
     in
       (* a side wins by reaching the row it is moving towards, or by taking
          every enemy pawn. orelse stops at the first one that is true *)
-      if (black = 0w0 orelse Word64.andb (white, rowAt (rows - 1)) <> 0w0) then SOME White
-      else if (white = 0w0 orelse Word64.andb (black, fullRow) <> 0w0) then SOME Black
+      if (black = 0w0 orelse Word64.andb (white, rowAt (rows - 1)) <> 0w0)
+      then SOME White
+      else if (white = 0w0 orelse Word64.andb (black, fullRow) <> 0w0)
+      then SOME Black
       else NONE
     end
 
@@ -90,15 +92,17 @@ struct
        - shifting right by 58 keeps only the top 6 bits, the run at s
      s = 0, 1, 2, 3 have the runs 000000, 000001, 000011, 000111, which gives
      0, 1, 3, 7 *)
-  fun bitIndex (b : Word64.word) : int = 
+  fun bitIndex (b : Word64.word) : int =
     Word64.toInt (Word64.>> (b * 0wx03F79D71B4CB0A89, 0w58))
 
   (* translates a bitIndex back to its square: entry 7 is 3, since square 3
      has bitIndex 7. Built once, when the program starts *)
-  val squares : int vector = 
+  val squares : int vector =
     let
       (* first square from s up whose bitIndex is i *)
-      fun find (i, s) = if bitIndex (Word64.<< (0w1, Word.fromInt s)) = i then s else find (i, s + 1)
+      fun find (i, s) =
+        if bitIndex (Word64.<< (0w1, Word.fromInt s)) = i then s
+        else find (i, s + 1)
     in
       Vector.tabulate (64, fn i => find (i, 0))
     end
@@ -110,15 +114,17 @@ struct
      where
        - to is the square of that bit
        - from is to - step *)
-  fun addMoves (targets : Word64.word, step : int, found : move list) : move list = 
+  fun addMoves (targets : Word64.word, step : int, found : move list) : move list =
     if targets = 0w0 then found
     else
       let
         (* square of the lowest bit in targets *)
-        val to = Vector.sub (squares, bitIndex (Word64.andb (targets, Word64.~ targets)))
+        val to = Vector.sub (squares,
+                   bitIndex (Word64.andb (targets, Word64.~ targets)))
       in
         (* targets - 0w1 with andb clears that lowest bit *)
-        addMoves (Word64.andb (targets, targets - 0w1), step, {from = to - step, to = to} :: found)
+        addMoves (Word64.andb (targets, targets - 0w1), step,
+                  {from = to - step, to = to} :: found)
       end
 
   (* moves pos
@@ -129,8 +135,9 @@ struct
        - diagonally, if that square is empty or holds an enemy pawn
      It never leaves the board, including sideways past column 0 or
      cols-1. *)
-  fun moves ({cols, rows, white, black, turn} : position) : move list = 
-    case winner {cols = cols, rows = rows, white = white, black = black, turn = turn} of NONE => 
+  fun moves ({cols, rows, white, black, turn} : position) : move list =
+    case winner {cols = cols, rows = rows, white = white, black = black,
+                 turn = turn} of NONE =>
       let
         (* word with every square of column cols-1 set *)
         val lastCol = Word64.<< (firstCol, Word.fromInt (cols - 1))
@@ -179,7 +186,8 @@ struct
      ENSURES: returns pos with the mover's pawn taken off from and put on
      to, any enemy pawn on to removed, and the turn passed to the other
      side. cols and rows do not change. *)
-  fun play ({cols, rows, white, black, turn} : position, {from, to} : move) : position = 
+  fun play ({cols, rows, white, black, turn} : position,
+            {from, to} : move) : position =
     let
       (* word with only square n set *)
       fun bit n = Word64.<< (0w1, Word.fromInt n)
@@ -194,7 +202,10 @@ struct
       val notTo = Word64.notb toBit
     in
       case turn of White =>
-        {cols = cols, rows = rows, white = Word64.xorb (white, moved), black = Word64.andb (black, notTo), turn = Black}
-      | Black => {cols = cols, rows = rows, white = Word64.andb (white, notTo), black = Word64.xorb (black, moved), turn = White}
+        {cols = cols, rows = rows, white = Word64.xorb (white, moved),
+         black = Word64.andb (black, notTo), turn = Black}
+      | Black =>
+        {cols = cols, rows = rows, white = Word64.andb (white, notTo),
+         black = Word64.xorb (black, moved), turn = White}
     end
 end

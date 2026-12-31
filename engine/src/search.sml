@@ -32,7 +32,33 @@ struct
      faster wins and slower losses are better. If moves score the same, any of
      them will do. *)
   fun search (pos : position, depth : int) : {score : int, move : move option} =
-    raise Fail "Search.search is not written yet"
+    let
+      (* score of p for the side to move in p, looking d moves ahead. p is n
+         moves after pos, which is what makes a faster win score higher *)
+      fun score (p : position, d : int, n : int) : int =
+        if Game.finished p then n - win
+        else if d = 0 then Game.evaluate p
+        else
+          foldl (fn (m, best) =>
+                  Int.max (best, ~(score (Game.play (p, m), d - 1, n + 1))))
+            (~win - 1) (Game.moves p)
+    in
+      if Game.finished pos then {score = ~win, move = NONE}
+      else if depth = 0 then {score = Game.evaluate pos, move = NONE}
+      else
+        let
+          val (best : int, bestMove) =
+            foldl (fn (m, (best, bestMove)) =>
+                    let
+                      val s = ~(score (Game.play (pos, m), depth - 1, 1))
+                    in
+                      if s > best then (s, SOME m) else (best, bestMove)
+                    end)
+              (~win - 1, NONE) (Game.moves pos)
+        in
+          {score = best, move = bestMove}
+        end
+    end
 end
 
 structure BreakthroughSearch = Search (Breakthrough)

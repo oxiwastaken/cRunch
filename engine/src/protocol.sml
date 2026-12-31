@@ -3,8 +3,10 @@
 
      newgame                         back to the first position
      position start [moves a2a3 ...] set the position
-     go movetime 100                 replies "bestmove a2a3"; milliseconds
-     go depth 6                      replies "bestmove a2a3"
+     go depth 5                      replies "bestmove a2a3", the best move
+                                     looking 5 moves ahead
+     go movetime 100                 the same, in about 100 milliseconds. For
+                                     now it always looks 4 moves ahead
      perft 4                         replies with the number of move sequences
      quit
 
@@ -62,8 +64,10 @@ struct
         foldl (fn (move, sum) => sum + perft (Board.play (pos, move), depth - 1))
           0 (Board.moves pos)
 
-  fun bestMove pos =
-    case RandomPlayer.choose pos of
+  val movetimeDepth = 4
+
+  fun bestMove (pos, depth) =
+    case #move (BreakthroughSearch.search (pos, depth)) of
       SOME move => "bestmove " ^ Notation.moveName move
     | NONE => raise Bad "the game is over"
 
@@ -75,11 +79,11 @@ struct
     | ["position", "start"] => Reply (newGame, NONE)
     | "position" :: "start" :: "moves" :: moves =>
         Reply (foldl playText newGame moves, NONE)
-    (* A random player needs neither limit, but both must still be valid. *)
     | ["go", "movetime", ms] =>
-        (positive ("movetime", ms); Reply (pos, SOME (bestMove pos)))
+        ( positive ("movetime", ms)
+        ; Reply (pos, SOME (bestMove (pos, movetimeDepth))) )
     | ["go", "depth", depth] =>
-        (positive ("depth", depth); Reply (pos, SOME (bestMove pos)))
+        Reply (pos, SOME (bestMove (pos, positive ("depth", depth))))
     | ["perft", depth] =>
         Reply (pos, SOME (Int64.toString (perft (pos, positive ("depth", depth)))))
     | first :: _ =>

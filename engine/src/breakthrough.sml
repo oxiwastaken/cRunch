@@ -16,6 +16,15 @@ struct
      REQUIRES: the game is not over
      ENSURES: returns the number of pawns of the side to move, minus the
      number of pawns of the other side *)
-  fun evaluate (pos : position) : int =
-    raise Fail "Breakthrough.evaluate is not written yet"
+  fun evaluate ({white, black, turn, ...} : position) : int =
+    let
+      (* number of bits set in w, added to acc *)
+      fun count (0w0 : Word64.word, acc : int) : int = acc
+        | count (w : Word64.word, acc : int) : int =
+            count (Word64.andb (w, w - 0w1), 1 + acc)
+    in
+      case turn of
+        Board.Black => count (black, 0) - count (white, 0)
+      | Board.White => count (white, 0) - count (black, 0)
+    end
 end
