@@ -1,0 +1,37 @@
+# Positions with a known best move. The engine's search must find it, and the
+# Python tests prove each line by trying every reply.
+#
+#   kind n | board | to move | white pawns | black pawns | best move
+#
+# win n     the side to move can force a win in n moves, counting both sides,
+#           and no sooner. Only the best move does it that fast.
+# defend n  every other move loses within n moves. The best move wins in the
+#           end, however long that takes.
+# lose n    every move loses. The best move is the only one that lasts n moves.
+
+win 1 | 8x8 | White | h7 a2 d1 | a7 c4 h8 | h7g8
+win 1 | 6x6 | Black | b3 f1 | d3 f2 | f2e1
+win 1 | 5x5 | White | a1 a2 a4 b1 c1 d2 d3 e2 e3 | a5 b2 c2 c3 c4 d4 d5 e4 e5 | a4b5
+win 1 | 5x6 | Black | a1 c1 | a2 d4 | a2b1
+
+win 3 | 8x8 | White | d4 h6 | b6 f8 | h6h7
+win 3 | 8x8 | Black | e1 e4 h2 | b8 h3 | h3g2
+win 3 | 8x8 | Black | a2 a4 c1 d2 e5 e6 f2 g4 h6 | a3 a7 b5 c3 c4 d5 d6 f6 g7 h5 h7 | c3c2
+win 3 | 6x6 | White | a1 a3 b3 c2 c3 c4 d2 f1 f2 f4 | a4 c5 d5 d6 e3 e6 f3 f5 | c4b5
+win 3 | 5x5 | Black | a1 a2 b2 c1 c2 d1 d3 e2 | a3 a5 b3 b5 c5 d5 e3 e4 | b3a2
+
+win 5 | 8x8 | White | a4 c1 f1 f6 | f7 g2 | f1g2
+win 5 | 6x6 | Black | a2 d2 | a5 c4 | c4d3
+win 5 | 5x6 | Black | b1 b3 b5 d3 | a3 a6 c5 | a6b5
+win 5 | 5x5 | White | a1 a2 a3 b3 c1 d1 d2 e1 e3 | a5 b4 c2 c4 c5 d4 d5 e4 e5 | d1c2
+win 5 | 5x5 | Black | a2 b1 c1 c2 c3 d2 d3 e1 | a3 a4 b3 c4 c5 d4 d5 e4 e5 | b3b2
+
+defend 2 | 8x8 | Black | b7 c2 | a4 a7 a8 b5 | a8b7
+defend 2 | 6x6 | White | a1 a2 f2 f3 | b2 c5 | a1b2
+defend 4 | 8x8 | White | a5 b1 b4 c2 | b3 f5 | c2b3
+defend 4 | 8x8 | Black | e6 g3 g4 | c4 d7 | d7e6
+defend 4 | 5x6 | White | a1 b3 c1 e3 | a3 b6 | a1a2
+
+lose 4 | 8x8 | White | a1 c1 c4 h3 | d2 e4 e6 f3 | c1d2
+lose 4 | 8x8 | Black | b1 g6 g7 | a4 a7 e3 f8 | f8g7
+lose 4 | 5x5 | Black | b1 b2 b3 b4 c2 d2 d3 e1 e2 | a4 a5 b5 c4 d4 e3 e4 e5 | a5b4
