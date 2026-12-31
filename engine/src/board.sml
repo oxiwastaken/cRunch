@@ -70,17 +70,11 @@ struct
       val fullRow : Word64.word = Word64.- (Word64.<< (0w1, (Word.fromInt cols)), 0w1)
       (* fullRow moved up to row r, 8 bits per row *)
       fun rowAt (r : int) = Word64.<< (fullRow, (Word.fromInt r) * 0w8)
-
-      (* true if that side has no pawns left *)
-      val whiteGone = case Word64.compare (white, 0w0) of EQUAL => true | _ => false
-      val blackGone = case Word64.compare (black, 0w0) of EQUAL => true | _ => false
-
-      (* true if that side has a pawn on the row it is moving towards *)
-      val whiteAtEnd = case Word64.compare (Word64.andb (white, rowAt (rows - 1)), 0w0) of EQUAL => false | _ => true
-      val blackAtEnd = case Word64.compare (Word64.andb (black, rowAt 0), 0w0) of EQUAL => false | _ => true
     in
-      if (blackGone orelse whiteAtEnd) then SOME White
-      else if (whiteGone orelse blackAtEnd) then SOME Black
+      (* a side wins by reaching the row it is moving towards, or by taking
+         every enemy pawn. orelse stops at the first one that is true *)
+      if (black = 0w0 orelse Word64.andb (white, rowAt (rows - 1)) <> 0w0) then SOME White
+      else if (white = 0w0 orelse Word64.andb (black, fullRow) <> 0w0) then SOME Black
       else NONE
     end
 
@@ -190,16 +184,17 @@ struct
       (* word with only square n set *)
       fun bit n = Word64.<< (0w1, Word.fromInt n)
 
-      (* board is the side that is moving *)
-      val (board : Word64.word, otherBoard : Word64.word) = (case turn of White => (white, black) | Black => (black, white))
+      val toBit = bit to
 
-      (* adds the pawn on to, then removes it from from *)
-      val newBoard = Word64.xorb (Word64.orb (board, bit to), bit from)
-      (* removes the captured pawn, if there is one *)
-      val newOtherBoard = if (Word64.andb (bit to, otherBoard)) <> 0w0 then Word64.xorb (otherBoard, bit to) else otherBoard
+      (* the mover's pawn is on from and never on to, so flipping both bits
+         moves it *)
+      val moved = Word64.orb (bit from, toBit)
+      (* every square except to, which removes the captured pawn if there is
+         one *)
+      val notTo = Word64.notb toBit
     in
       case turn of White =>
-        {cols = cols, rows = rows, white = newBoard, black = newOtherBoard, turn = Black}
-      | Black => {cols = cols, rows = rows, white = newOtherBoard, black = newBoard, turn = White}
+        {cols = cols, rows = rows, white = Word64.xorb (white, moved), black = Word64.andb (black, notTo), turn = Black}
+      | Black => {cols = cols, rows = rows, white = Word64.andb (white, notTo), black = Word64.xorb (black, moved), turn = White}
     end
 end
