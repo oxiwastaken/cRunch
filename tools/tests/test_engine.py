@@ -72,24 +72,33 @@ class ProtocolTest(unittest.TestCase):
         self.assertEqual(run(text="perft 1").stdout, "22\n")
 
     def test_unknown_arguments_fail(self):
-        result = run("dance")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(result.stdout, "")
-        self.assertIn("usage", result.stderr)
+        for args in (["dance"], ["play", "red"], ["play", "white", "0"],
+                     ["play", "white", "10"], ["play", "white", "2", "x"]):
+            with self.subTest(args):
+                result = run(*args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("usage", result.stderr)
 
-    def test_random_games(self):
-        """The engine plays both sides, with the Python rules as referee."""
+    def test_games(self):
+        """The engine is asked for a move in every position, for both sides,
+        with the Python rules as referee. Half of the moves played are random
+        instead, so that the games differ."""
+        rng = random.Random(3)
         wins = {WHITE: 0, BLACK: 0}
         with Engine() as engine:
             for game in range(GAMES):
                 pos, played = start(), []
+                timed = rng.randrange(20) if game < 100 else None
                 while winner(pos) is None:
                     self.assertLess(len(played), LONGEST_GAME)
-                    go = "go depth 1" if len(played) % 2 else "go movetime 100"
+                    go = "go movetime 100" if len(played) == timed else "go depth 1"
                     engine.send(" ".join(["position start moves", *played]))
                     reply = engine.ask(go)
                     legal = {f"bestmove {move_name(m)}": m for m in moves(pos)}
                     self.assertIn(reply, legal, f"game {game}: {played}")
+                    if rng.random() < 0.5:
+                        reply = rng.choice(list(legal))
                     pos = play(pos, legal[reply])
                     played.append(reply.split()[1])
                 wins[winner(pos)] += 1
@@ -134,7 +143,7 @@ class TerminalTest(unittest.TestCase):
     def test_whole_games(self):
         rng = random.Random(2)
         for person, name in ((WHITE, "White"), (BLACK, "Black")) * 10:
-            with Engine("play", name.lower()) as engine:
+            with Engine("play", name.lower(), "2") as engine:
                 pos = start()
                 while True:
                     text = engine.read_until(f"{name} to move: ", " wins.\n")

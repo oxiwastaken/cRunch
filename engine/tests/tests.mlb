@@ -4,4 +4,5 @@ check.sml
 engine-test.sml
 board-test.sml
 protocol-test.sml
+search-test.sml
 run.sml

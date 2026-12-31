@@ -1,8 +1,8 @@
 (* A game against the engine, played by typing moves. *)
 structure Terminal :
 sig
-  (* The argument is the side the person plays. *)
-  val run : Board.side -> unit
+  (* The side the person plays, and how many moves the engine looks ahead. *)
+  val run : Board.side * int -> unit
 end =
 struct
   open Board
@@ -31,24 +31,24 @@ struct
       | SOME _ => (say "Type a move such as a2a3, moves or quit.\n"; ask pos)
     )
 
-  fun loop (person, pos) =
+  fun loop (person, depth, pos) =
     case winner pos of
       SOME side => say (Notation.draw pos ^ Notation.sideName side ^ " wins.\n")
     | NONE =>
         if #turn pos = person then
           ( say (Notation.draw pos)
           ; case ask pos of
-              SOME move => loop (person, play (pos, move))
+              SOME move => loop (person, depth, play (pos, move))
             | NONE => () )
         else
-          case RandomPlayer.choose pos of
+          case #move (BreakthroughSearch.search (pos, depth)) of
             SOME move =>
               ( say ("I play " ^ Notation.moveName move ^ ".\n")
-              ; loop (person, play (pos, move)) )
+              ; loop (person, depth, play (pos, move)) )
           | NONE => ()
 
-  fun run person =
+  fun run (person, depth) =
     ( say ("You are " ^ Notation.sideName person
            ^ ". Type a move such as a2a3, moves to list them, or quit.\n")
-    ; loop (person, start {cols = 8, rows = 8}) )
+    ; loop (person, depth, start {cols = 8, rows = 8}) )
 end

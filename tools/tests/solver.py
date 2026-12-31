@@ -46,4 +46,5 @@ def solve(pos):
             )
         return known[k]
 
-    return WHITE if mover_wins(pos) else BLACK
+    other = BLACK if pos.turn == WHITE else WHITE
+    return pos.turn if mover_wins(pos) else other
