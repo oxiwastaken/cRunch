@@ -37,7 +37,7 @@ venv: $(VENV)/.ready
 
 $(ENGINE): $(SRC)
 	@mkdir -p $(@D)
-	$(MLTON) -output $@ engine/src/main.mlb
+	$(MLTON) -codegen c -output $@ engine/src/main.mlb
 
 $(TESTS): $(SRC) $(TEST_SRC)
 	@mkdir -p $(@D)
