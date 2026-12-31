@@ -1,3 +1,7 @@
 $(SML_LIB)/basis/basis.mlb
 engine.sml
 board.sml
+notation.sml
+random-player.sml
+protocol.sml
+terminal.sml

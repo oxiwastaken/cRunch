@@ -37,11 +37,11 @@ venv: $(VENV)/.ready
 
 $(ENGINE): $(SRC)
 	@mkdir -p $(@D)
-	$(MLTON) -output $@ engine/src/main.mlb
+	$(MLTON) -codegen c -output $@ engine/src/main.mlb
 
 $(TESTS): $(SRC) $(TEST_SRC)
 	@mkdir -p $(@D)
-	$(MLTON) -output $@ engine/tests/tests.mlb
+	$(MLTON) -codegen c -output $@ engine/tests/tests.mlb
 
 # Installing pip is slow, so skip it until a package is needed.
 $(VENV)/.ready: tools/requirements.txt

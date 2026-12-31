@@ -10,6 +10,9 @@ struct
     , ((4, 5), [10, 90, 848, 7794, 75378])
     , ((3, 5), [7, 42, 276, 1776, 11860, 75966, 471314])
     , ((3, 4), [4, 20, 112, 500, 2422, 9526, 40172])
+    , ((2, 4), [2, 6, 20, 50, 128, 220])
+    , ((6, 5), [16, 240, 3666, 54448])
+    , ((7, 6), [19, 361, 7167, 140751])
     ]
 
   fun perft (pos, 1) = Int64.fromInt (length (moves pos))
@@ -91,6 +94,21 @@ struct
         depth + 1
       end) 1 counts)
 
+  (* The opening, built one named square at a time. *)
+  fun checkStart (cols, rows) =
+    let
+      val name = "start " ^ Int.toString cols ^ "x" ^ Int.toString rows
+      fun row r =
+        String.concatWith " "
+          (List.tabulate (cols, fn c => squareName ((r - 1) * 8 + c)))
+    in
+      Check.group name (fn () =>
+        Check.string (name,
+          describe (boardOf (cols, rows)
+            (row 1 ^ " " ^ row 2, row (rows - 1) ^ " " ^ row rows, White)),
+          describe (start {cols = cols, rows = rows})))
+    end
+
   fun run () =
     ( Check.group "start 8x8" (fn () =>
         Check.string ("start 8x8",
@@ -102,6 +120,10 @@ struct
           describe (boardOf (3, 5) ("a1 b1 c1 a2 b2 c2", "a4 b4 c4 a5 b5 c5",
                                     White)),
           describe (start {cols = 3, rows = 5})))
+
+    ; app checkStart
+        (List.concat (List.tabulate (8, fn c =>
+           List.tabulate (5, fn r => (c + 1, r + 4)))))
 
     ; checkMoves ("one white pawn", board ("d4", "a8", White),
                   "d4c5 d4d5 d4e5")
@@ -128,10 +150,26 @@ struct
                   boardOf (3, 5) ("a2 c2", "b5", White),
                   "a2a3 a2b3 c2b3 c2c3")
 
+    ; checkMoves ("a board with one column", boardOf (1, 5) ("a2", "a5", White),
+                  "a2a3")
+
     ; checkPlay ("white captures", board ("d4", "a8 e5", White), "d4e5",
                  board ("e5", "a8", Black))
     ; checkPlay ("black captures", board ("a1 e4", "d5", Black), "d5e4",
                  board ("a1", "e4", White))
+
+    (* A capture in each corner takes the pawn off and wins. *)
+    ; app (fn (text, pos, after, side) =>
+             ( checkPlay ("capture " ^ text, pos, text, after)
+             ; checkWinner ("winner after " ^ text, after, side) ))
+        [ ("b7a8", board ("b7", "a8 d5", White), board ("a8", "d5", Black),
+           "White")
+        , ("g7h8", board ("g7", "h8 d5", White), board ("h8", "d5", Black),
+           "White")
+        , ("b2a1", board ("a1 d4", "b2", Black), board ("d4", "a1", White),
+           "Black")
+        , ("g2h1", board ("h1 d4", "g2", Black), board ("d4", "h1", White),
+           "Black") ]
 
     ; checkWin ("white reaches the home row", board ("d7", "a8", White),
                 "d7d8", "White")

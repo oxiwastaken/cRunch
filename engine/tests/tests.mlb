@@ -3,4 +3,5 @@ $(SML_LIB)/basis/basis.mlb
 check.sml
 engine-test.sml
 board-test.sml
+protocol-test.sml
 run.sml
