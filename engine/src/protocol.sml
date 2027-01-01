@@ -5,8 +5,8 @@
      position start [moves a2a3 ...] set the position
      go depth 5                      replies "bestmove a2a3", the best move
                                      looking 5 moves ahead
-     go movetime 100                 the same, in about 100 milliseconds. For
-                                     now it always looks 4 moves ahead
+     go movetime 100                 the same, looking as far ahead as it can
+                                     in 100 milliseconds
      perft 4                         replies with the number of move sequences
      quit
 
@@ -64,10 +64,11 @@ struct
         foldl (fn (move, sum) => sum + perft (Board.play (pos, move), depth - 1))
           0 (Board.moves pos)
 
-  val movetimeDepth = 4
+  (* No game lasts longer than this many moves. *)
+  val longestGame = 208
 
-  fun bestMove (pos, depth) =
-    case #move (BreakthroughSearch.search (pos, depth)) of
+  fun bestMove found =
+    case found of
       SOME move => "bestmove " ^ Notation.moveName move
     | NONE => raise Bad "the game is over"
 
@@ -75,15 +76,24 @@ struct
     case words of
       [] => Reply (pos, NONE)
     | ["quit"] => Quit
-    | ["newgame"] => Reply (newGame, NONE)
+    | ["newgame"] => (BreakthroughAlphaBeta.clear (); Reply (newGame, NONE))
     | ["position", "start"] => Reply (newGame, NONE)
     | "position" :: "start" :: "moves" :: moves =>
         Reply (foldl playText newGame moves, NONE)
     | ["go", "movetime", ms] =>
-        ( positive ("movetime", ms)
-        ; Reply (pos, SOME (bestMove (pos, movetimeDepth))) )
+        let
+          val stop = Clock.after (positive ("movetime", ms))
+          val {move, ...} = BreakthroughAlphaBeta.deepen (pos, longestGame, stop)
+        in
+          Reply (pos, SOME (bestMove move))
+        end
     | ["go", "depth", depth] =>
-        Reply (pos, SOME (bestMove (pos, positive ("depth", depth))))
+        let
+          val depth = positive ("depth", depth)
+          val {move, ...} = BreakthroughAlphaBeta.search (pos, depth)
+        in
+          Reply (pos, SOME (bestMove move))
+        end
     | ["perft", depth] =>
         Reply (pos, SOME (Int64.toString (perft (pos, positive ("depth", depth)))))
     | first :: _ =>

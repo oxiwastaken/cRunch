@@ -41,7 +41,7 @@ struct
               SOME move => loop (person, depth, play (pos, move))
             | NONE => () )
         else
-          case #move (BreakthroughSearch.search (pos, depth)) of
+          case #move (BreakthroughAlphaBeta.search (pos, depth)) of
             SOME move =>
               ( say ("I play " ^ Notation.moveName move ^ ".\n")
               ; loop (person, depth, play (pos, move)) )

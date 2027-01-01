@@ -6,7 +6,9 @@ struct
   val failed = ref 0
 
   fun fail (name, why) =
-    (failed := !failed + 1; print ("FAIL " ^ name ^ ": " ^ why ^ "\n"))
+    ( failed := !failed + 1
+    ; print ("FAIL " ^ name ^ ": " ^ why ^ "\n")
+    ; TextIO.flushOut TextIO.stdOut )
 
   fun equal toString (name, expected, actual) =
     if expected = actual then passed := !passed + 1
