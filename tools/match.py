@@ -9,7 +9,8 @@ losses are also listed on their own.
 
 The match stops as soon as a sequential test can tell whether the new engine
 is stronger. Each engine is a command line, so options can be included if it is
-quoted. Run nothing heavy at the same time, and compare engines built the
+quoted, or @ and the name of one of the opponents in baselines.py, such as
+@greedy. Run nothing heavy at the same time, and compare engines built the
 same way.
 
 Everything is saved in a new folder under matches/: settings.json, games.jsonl
@@ -34,6 +35,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+import baselines
 from breakthrough import BLACK, WHITE, move_name, moves, play, start, winner
 from engine_process import EngineFailure, EngineProcess
 from stats import Sprt, elo_difference
@@ -293,11 +295,14 @@ def check_engine(command):
         raise ValueError(f"cannot run {command!r}: {error}") from None
 
 
-def describe(player):
-    """The settings of a player. The hash tells builds at one path apart."""
-    program = shutil.which(shlex.split(player.command)[0])
-    return asdict(player) | {
-        "sha256": hashlib.sha256(Path(program).read_bytes()).hexdigest()}
+def describe(name, player):
+    """The settings of a player, as it was named on the command line. The hash
+    of each file in its command tells builds at one path apart."""
+    program, *rest = shlex.split(player.command)
+    files = [shutil.which(program)] + [word for word in rest if Path(word).is_file()]
+    return {"name": name} | asdict(player) | {
+        "sha256": {file: hashlib.sha256(Path(file).read_bytes()).hexdigest()
+                   for file in files}}
 
 
 def positive(text):
@@ -309,8 +314,8 @@ def positive(text):
 def parse_arguments(arguments):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("new", help="command that runs the new engine")
-    parser.add_argument("old", help="command that runs the engine to compare it with")
+    parser.add_argument("new", help="command that runs the new engine, or @baseline")
+    parser.add_argument("old", help="the engine to compare it with, in the same way")
     parser.add_argument("--go", default="movetime 100",
                         help="limit for each move: 'movetime MS' or 'depth N' "
                              "(default: %(default)s)")
@@ -346,6 +351,8 @@ def main(arguments=None):
         players = {}
         for name, command, go in ((NEW, options.new, options.new_go or options.go),
                                   (OLD, options.old, options.old_go or options.go)):
+            if command.startswith("@"):
+                command = baselines.command(command[1:])
             check_engine(command)
             players[name] = Player(
                 command, go, reply_limit(go, options.margin, options.move_limit))
@@ -363,7 +370,8 @@ def main(arguments=None):
         parser.error(f"{out} already exists")
     (out / "settings.json").write_text(json.dumps({
         "started": datetime.now().isoformat(timespec="seconds"),
-        "players": {name: describe(player) for name, player in players.items()},
+        "players": {NEW: describe(options.new, players[NEW]),
+                    OLD: describe(options.old, players[OLD])},
         "sprt": sprt and sprt._asdict(), "pairs": options.pairs,
         "at_once": options.at_once, "seed": options.seed,
         "openings": options.openings}, indent=2) + "\n")

@@ -28,3 +28,19 @@ that comes first in the list of moves, whatever order they are tried in.
   the second version took 103.4 ms.
 - The older version against itself won 61 and lost 59 games, and 55 of the 60
   pairs were split.
+
+## Baselines
+
+The opponents in `tools/baselines.py`, each against the one before it. 50 pairs
+of games with 100 ms for each move, without stopping early.
+
+| Engine | Against | Won | Lost | Elo (95% interval) |
+|---|---|---|---|---|
+| `@greedy` | `@random` | 100 | 0 | above +562 |
+| `@plain` | `@greedy` | 100 | 0 | above +562 |
+| `@table` | `@plain` | 79 | 21 | +230 (+165 to +308) |
+| `@ordering` | `@table` | 180 | 82 | +137 (+98 to +177) |
+
+- `@plain` always looks 4 moves ahead, so it used only about 7 of its 100 ms.
+- The last line is the match under "Move ordering", which did stop early.
+- No engine crashed, played an illegal move or was late.

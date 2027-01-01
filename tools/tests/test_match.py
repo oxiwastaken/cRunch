@@ -225,7 +225,16 @@ class CommandTest(unittest.TestCase):
         self.assertIn("pass", (self.out / "summary.txt").read_text())
         settings = json.loads((self.out / "settings.json").read_text())
         self.assertEqual(settings["players"]["new"]["go"], "depth 4")
-        self.assertEqual(len(settings["players"]["old"]["sha256"]), 64)
+        hashes = settings["players"]["old"]["sha256"]
+        self.assertEqual([len(h) for h in hashes.values()], [64])
+
+    def test_baselines(self):
+        output = self.run_match("@greedy", "@random", "--no-sprt", "--pairs", "20")
+        self.assertIn("failures: none", output)
+        self.assertGreater(sum(g["winner"] == NEW for g in self.games()), 30)
+        player = json.loads((self.out / "settings.json").read_text())["players"][NEW]
+        self.assertEqual(player["name"], "@greedy")
+        self.assertTrue(any("simple_player" in file for file in player["sha256"]))
 
     def test_saved_openings_can_be_played_again(self):
         openings = self.out.parent / "openings.txt"
@@ -239,6 +248,7 @@ class CommandTest(unittest.TestCase):
     def test_mistakes_are_not_lost_games(self):
         for arguments, problem in (
                 (["no-such-engine", CRUNCH], "cannot run"),
+                ([CRUNCH, "@best"], "no baseline 'best'"),
                 ([fake("startup"), CRUNCH], "cannot start"),
                 ([CRUNCH, CRUNCH, "--go", "fast"], "not a limit"),
                 ([CRUNCH, CRUNCH, "--pairs", "0"], "at least 1"),
