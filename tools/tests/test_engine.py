@@ -119,11 +119,18 @@ class ProtocolTest(unittest.TestCase):
                 engine.send(" ".join(["position start moves", *opening]))
                 for ms in (1, 20, 100, 300):
                     with self.subTest(opening=opening, ms=ms):
-                        begin = time.perf_counter()
-                        reply = engine.ask(f"go movetime {ms}")
-                        took = time.perf_counter() - begin
-                        self.assertRegex(reply, "^bestmove ")
-                        self.assertLess(took, ms / 1000 + slack)
+                        # A busy computer can only make a move slower, so the
+                        # best of 3 shows how long the engine itself takes.
+                        times = []
+                        for _ in range(3):
+                            begin = time.perf_counter()
+                            reply = engine.ask(f"go movetime {ms}")
+                            times.append(time.perf_counter() - begin)
+                            self.assertRegex(reply, "^bestmove ")
+                        self.assertLess(max(times), ms / 1000 + slack)
+                        self.assertLess(min(times), ms / 1000 + 0.05)
+                        # Nobody can win this early, so it uses all its time.
+                        self.assertGreater(min(times), ms / 1000 * 0.9)
 
     def test_garbage_never_stops_the_engine(self):
         rng = random.Random(1)

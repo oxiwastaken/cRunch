@@ -3,6 +3,7 @@ structure TableTest =
 struct
   structure Real = SearchTest.Pruned      (* counts positions *)
   structure Plain = SearchTest.Plain
+  structure Trees = SearchTest.TreesAlphaBeta
   val scoreName = SearchTest.AlphaBetaTests.scoreName Plain.win
   val hash = Breakthrough.hash
 
@@ -53,10 +54,15 @@ struct
       differs ("colours matter",
                {cols = cols, rows = rows, white = black, black = white, turn = turn});
       differs ("one pawn matters",
-               {cols = cols, rows = rows, white = white, black = black - 0w1,
-                turn = turn});
+               {cols = cols, rows = rows, white = white,
+                black = Word64.xorb (black, Word64.<< (0w1, 0w57)), turn = turn});
       differs ("the board size matters",
                {cols = 7, rows = rows, white = white, black = black, turn = turn});
+      differs ("the number of rows matters",
+               {cols = cols, rows = 7, white = white, black = black, turn = turn});
+      isTrue ("hash: 7x8 is not 8x7",
+              hash {cols = 7, rows = 8, white = white, black = black, turn = turn}
+              <> hash {cols = 8, rows = 7, white = white, black = black, turn = turn});
       isTrue ("hash: the same position has the same hash",
               hash pos = hash {cols = cols, rows = rows, white = white,
                                black = black, turn = turn});
@@ -65,6 +71,111 @@ struct
       isTrue ("hash: the low bits are well mixed",
               Array.foldl (fn (ps, most) => Int.max (length ps, most)) 0 buckets
               <= 40)
+    end
+
+  fun squareName n =
+    String.substring (Notation.moveName {from = n, to = n}, 0, 2)
+
+  fun countBits (0w0 : Word64.word) = 0
+    | countBits w = 1 + countBits (Word64.andb (w, w - 0w1))
+
+  (* The table uses the lowest 20 bits. *)
+  val placeBits : Word64.word = 0wxFFFFF
+
+  (* Adding or removing one pawn should change each bit half of the time: 32
+     of all 64, and 10 of the lowest 20. Checks the average for each square. *)
+  fun runPawns () =
+    let
+      val positions = List.tabulate (100, fn _ =>
+        SearchTest.wander (Board.start {cols = 8, rows = 8}, SearchTest.below 60))
+      fun flip ({cols, rows, white, black, turn} : Board.position, side, bit) =
+        case side of
+          Board.White => {cols = cols, rows = rows, black = black, turn = turn,
+                          white = Word64.xorb (white, bit)}
+        | Board.Black => {cols = cols, rows = rows, white = white, turn = turn,
+                          black = Word64.xorb (black, bit)}
+      fun changed (side, square, mask) =
+        let
+          val bit = Word64.<< (0w1, Word.fromInt square)
+          fun one pos =
+            countBits (Word64.andb (mask, Word64.xorb (hash pos,
+                                                       hash (flip (pos, side, bit)))))
+        in
+          foldl (fn (pos, sum) => one pos + sum) 0 positions div length positions
+        end
+      (* The square whose pawn changes the fewest bits. *)
+      fun weakest (side, mask) =
+        foldl (fn (square, (least, worst)) =>
+                let val n = changed (side, square, mask)
+                in if n < least then (n, square) else (least, worst) end)
+          (64, 0) (List.tabulate (64, fn i => i))
+      fun check (side, what, mask, least) =
+        let val (n, square) = weakest (side, mask)
+        in
+          if n >= least then Check.equal Int.toString ("hash", 0, 0)
+          else Check.fail ("hash: every pawn changes about half of " ^ what,
+                 "a " ^ Notation.sideName side ^ " pawn on "
+                 ^ squareName square ^ " changes only " ^ Int.toString n)
+        end
+    in
+      app (fn side => ( check (side, "the 64 bits", Word64.notb 0w0, 26)
+                      ; check (side, "the lowest 20 bits", placeBits, 7) ))
+        [Board.White, Board.Black]
+    end
+
+  (* All 65536 ways to fill Black's two home rows. They differ only in the
+     highest bits of black, and should still spread over the table. *)
+  fun runHomeRows () =
+    let
+      val {cols, rows, white, ...} = Board.start {cols = 8, rows = 8}
+      val used = Array.array (Word64.toInt placeBits + 1, false)
+      fun add i =
+        let
+          val black = Word64.<< (Word64.fromInt i, 0w48)
+          val h = hash {cols = cols, rows = rows, white = white, black = black,
+                        turn = Board.Black}
+        in
+          Array.update (used, Word64.toInt (Word64.andb (h, placeBits)), true)
+        end
+      val () = app add (List.tabulate (65536, fn i => i))
+      val places = Array.foldl (fn (u, n) => if u then n + 1 else n) 0 used
+    in
+      (* A good hash uses about 63500. *)
+      if places >= 60000 then Check.equal Int.toString ("hash", 0, 0)
+      else Check.fail ("hash: similar positions get different places",
+                       "65536 positions share " ^ Int.toString places ^ " places")
+    end
+
+  (* The same position, first 2 or 3 moves into a search and then after a
+     different number of moves. Each search already has a slower or an equal
+     win, so what is stored is only a limit on the score. *)
+  fun runLimits () =
+    let
+      open TreeGame
+      (* Won or lost in n moves, with no choices. The label keeps positions of
+         different lines apart. *)
+      fun line (_, 0) = Over
+        | line (label, n) = At (label, [line (label, n - 1)])
+      fun via (label, pos) = At (label, [pos])
+      fun at2 (a, b) = At (99, [a, b])
+      fun check (name, pos, depth, expected) =
+        let val {score, move} = Trees.search (pos, depth)
+        in
+          Check.string ("limits in the table: " ^ name, expected,
+                        scoreName score ^ ", move " ^ Int.toString (valOf move))
+        end
+      val won = line (50, 3)
+      val lost = line (60, 4)
+    in
+      Trees.clear ();
+      check ("at most, first", at2 (line (1, 4), via (2, won)), 7,
+             "win in 5, move 0");
+      check ("at most, later", at2 (line (3, 6), via (4, won)), 7,
+             "win in 5, move 1");
+      Trees.clear ();
+      check ("at least, first", at2 (line (5, 6), via (6, via (7, lost))), 9,
+             "win in 7, move 0");
+      check ("at least, later", at2 (line (8, 6), lost), 7, "win in 5, move 1")
     end
 
   fun entryName NONE = "nothing"
@@ -159,15 +270,19 @@ struct
       val calls = ref 0
       fun stop () = (calls := !calls + 1; !calls > 3000000)
       val () = Real.clear ()
-      val {score, ...} =
+      val {score, depth, ...} =
         Real.deepen (Board.start {cols = 4, rows = 4}, 208, stop)
     in
-      Check.string ("winner of 4x4, in 3 million positions", "loss in 14",
-                    scoreName score)
+      Check.string ("winner of 4x4, in 3 million positions",
+                    "loss in 14 at depth 14",
+                    scoreName score ^ " at depth " ^ Int.toString depth)
     end
 
   fun run () =
     ( Check.group "hash" runHash
+    ; Check.group "hash of each pawn" runPawns
+    ; Check.group "hash of the home rows" runHomeRows
+    ; Check.group "limits in the table" runLimits
     ; Check.group "table" runTable
     ; Check.group "with the table" runSearch
     ; Check.group "winner of 4x4" runSolved

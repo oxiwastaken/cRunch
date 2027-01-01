@@ -28,20 +28,30 @@ struct
       | Board.White => count (white, 0) - count (black, 0)
     end
 
+  (* spreads every bit of x over the whole word. Multiplying only carries
+     changes up, so each xorb brings the high bits back down. The shifts all
+     differ, since using the same one twice undoes part of the mixing *)
+  fun mix (x : Word64.word) : Word64.word =
+    let
+      val x = Word64.xorb (x, Word64.>> (x, 0w30)) * 0wxBF58476D1CE4E5B9
+      val x = Word64.xorb (x, Word64.>> (x, 0w27)) * 0wx94D049BB133111EB
+    in
+      Word64.xorb (x, Word64.>> (x, 0w31))
+    end
+
   (* hash pos
      ENSURES: returns a number that depends on every field of pos: both sets
      of pawns, the turn and the board size. Changing any one of them, even by
      a single pawn, changes about half of the bits, the lowest ones included *)
   fun hash ({cols, rows, white, black, turn} : position) : Word64.word =
     let
-      val largeWhite = white * 0wxBF58476D1CE4E5B9
-      val shift = Word64.xorb (largeWhite, Word64.>> (largeWhite, 0w32))
-      val mix = (shift + black) * 0wxB4875F4C4ED4C899
-      val mixShift = Word64.xorb (mix, Word64.>> (mix, 0w32))
-      val turnNum =
-        case turn of Board.White => 0wxe6fb8a40a7c7f5cf | _ => 0wxdec2ef005479b453
-      val sum = mixShift * Word64.fromInt rows + turnNum * Word64.fromInt cols
+      val turnNum = case turn of Board.White => 1 | Board.Black => 2
+      (* different for every turn and board size *)
+      val sizeAndTurn = Word64.fromInt (cols * 64 + rows * 4 + turnNum)
+      (* mixing after each step keeps white and black from cancelling out *)
+      val whiteMix = mix (white + 0wx9E3779B97F4A7C15)
+      val bothMix = mix (whiteMix + black)
     in
-      Word64.xorb (sum, Word64.>> (sum, 0w32))
+      mix (bothMix + sizeAndTurn)
     end
 end
