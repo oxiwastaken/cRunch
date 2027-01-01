@@ -26,12 +26,18 @@ test: test-engine test-tools
 test-engine: $(TESTS)
 	$(LIMIT) ./$(TESTS)
 
+# Each file of tests on its own, several at once.
 test-tools: $(ENGINE) $(VENV)/.ready
-	$(LIMIT) $(VENV_PY) -m unittest discover -s tools/tests -t tools
+	@$(MAKE) --no-print-directory -j4 -Otarget \
+	  $(patsubst tools/tests/%.py,run-%,$(wildcard tools/tests/test_*.py))
 
-# Not part of check: exhaustive searches of the larger boards.
-test-slow: $(VENV)/.ready
-	$(LIMIT) $(VENV_PY) -m unittest discover -v -s tools/tests -t tools -p 'slow_*.py'
+# Not part of check: larger boards, deeper counts and more simulations.
+test-slow: $(ENGINE) $(VENV)/.ready
+	@$(MAKE) --no-print-directory -j3 -Otarget \
+	  $(patsubst tools/tests/%.py,run-%,$(wildcard tools/tests/slow_*.py))
+
+run-%:
+	$(LIMIT) $(VENV_PY) -m unittest discover -s tools/tests -t tools -p '$*.py'
 
 # Not part of check: 500 games on the clock, with nothing else running.
 GAMES ?= 500
