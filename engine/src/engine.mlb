@@ -3,9 +3,11 @@ engine.sml
 board.sml
 notation.sml
 game.sml
+table.sml
 breakthrough.sml
 search.sml
 alpha-beta.sml
 random-player.sml
+clock.sml
 protocol.sml
 terminal.sml

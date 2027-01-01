@@ -27,4 +27,21 @@ struct
         Board.Black => count (black, 0) - count (white, 0)
       | Board.White => count (white, 0) - count (black, 0)
     end
+
+  (* hash pos
+     ENSURES: returns a number that depends on every field of pos: both sets
+     of pawns, the turn and the board size. Changing any one of them, even by
+     a single pawn, changes about half of the bits, the lowest ones included *)
+  fun hash ({cols, rows, white, black, turn} : position) : Word64.word =
+    let
+      val largeWhite = white * 0wxBF58476D1CE4E5B9
+      val shift = Word64.xorb (largeWhite, Word64.>> (largeWhite, 0w32))
+      val mix = (shift + black) * 0wxB4875F4C4ED4C899
+      val mixShift = Word64.xorb (mix, Word64.>> (mix, 0w32))
+      val turnNum =
+        case turn of Board.White => 0wxe6fb8a40a7c7f5cf | _ => 0wxdec2ef005479b453
+      val sum = mixShift * Word64.fromInt rows + turnNum * Word64.fromInt cols
+    in
+      Word64.xorb (sum, Word64.>> (sum, 0w32))
+    end
 end

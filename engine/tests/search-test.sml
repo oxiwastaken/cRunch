@@ -19,6 +19,15 @@ struct
     | play (Over, _) = raise Fail "played on after the end"
     | play (Skip, _) = skipped ()
 
+  (* Depends on the whole tree, so only equal trees share a hash. *)
+  fun hash Over = 0w1
+    | hash Skip = 0w2
+    | hash (At (value, next)) =
+        foldl (fn (pos, h) =>
+                (Word64.xorb (h, Word64.>> (h, 0w31)) + hash pos)
+                * 0wx94D049BB133111EB)
+          ((Word64.fromInt value + 0w7) * 0wxBF58476D1CE4E5B9) next
+
   fun finished Over = true
     | finished (At _) = false
     | finished Skip = skipped ()
@@ -281,6 +290,17 @@ struct
 
   fun counted f = (Counted.count := 0; let val x = f () in (x, !Counted.count) end)
 
+  (* The score that playing move leads to, looking depth moves ahead. *)
+  fun reached (pos, move, depth) =
+    let
+      val s = ~(#score (Plain.search (Board.play (pos, move), depth - 1)))
+    in
+      (* a win or loss is one move further away from here *)
+      if s > Plain.win div 2 then s - 1
+      else if s < ~(Plain.win div 2) then s + 1
+      else s
+    end
+
   (* 250 random positions at each depth from 1 to 4, half of them on small
      boards. The scores must be the same, and playing the move that was found
      must really lead to that score. *)
@@ -305,17 +325,9 @@ struct
           (case #move pruned of
              NONE => Check.fail (here, "no move")
            | SOME move =>
-               let
-                 val s = ~(#score (Plain.search (Board.play (pos, move),
-                                                 depth - 1)))
-                 (* a win or loss is one move further away from here *)
-                 val s = if s > Plain.win div 2 then s - 1
-                         else if s < ~(Plain.win div 2) then s + 1
-                         else s
-               in
-                 Check.string (here ^ ", move " ^ Notation.moveName move,
-                               scoreName (#score plain), scoreName s)
-               end);
+               Check.string (here ^ ", move " ^ Notation.moveName move,
+                             scoreName (#score plain),
+                             scoreName (reached (pos, move, depth))));
           if m <= n then ()
           else Check.fail (here, "looked at more positions than plain search");
           (plainNodes + n, nodes + m)

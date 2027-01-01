@@ -64,8 +64,8 @@ struct
              ["position start moves b2b3 b7b6 b3b4 b6b5 b4b5"],
              "error illegal move: b4b5")
     ; check ("no move once the game is over",
-             [whiteWins, "go depth 1", "perft 1"],
-             "error the game is over | 0")
+             [whiteWins, "go depth 1", "go movetime 100", "perft 1"],
+             "error the game is over | error the game is over | 0")
     ; Check.group "go plays a winning move" (fn () =>
         Check.string ("go plays a winning move", "bestmove b7",
           String.substring

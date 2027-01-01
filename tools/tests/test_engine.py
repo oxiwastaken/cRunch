@@ -1,6 +1,7 @@
 import random
 import subprocess
 import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -109,6 +110,20 @@ class ProtocolTest(unittest.TestCase):
             self.assertEqual(engine.process.wait(), 0)
         self.assertEqual(sum(wins.values()), GAMES)
         self.assertGreater(min(wins.values()), 0, wins)
+
+    def test_time_limits(self):
+        # Far more than a busy computer needs, so that only a real bug fails.
+        slack = 0.5
+        with Engine() as engine:
+            for opening in ([], ["d2d3", "e7e6", "d3d4", "e6e5"]):
+                engine.send(" ".join(["position start moves", *opening]))
+                for ms in (1, 20, 100, 300):
+                    with self.subTest(opening=opening, ms=ms):
+                        begin = time.perf_counter()
+                        reply = engine.ask(f"go movetime {ms}")
+                        took = time.perf_counter() - begin
+                        self.assertRegex(reply, "^bestmove ")
+                        self.assertLess(took, ms / 1000 + slack)
 
     def test_garbage_never_stops_the_engine(self):
         rng = random.Random(1)

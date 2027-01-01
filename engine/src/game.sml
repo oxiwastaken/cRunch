@@ -17,4 +17,8 @@ sig
   (* How good a position looks for the side to move, without looking ahead:
      above 0 is good for it, below 0 is bad. Only for unfinished positions. *)
   val evaluate : position -> int
+
+  (* A number that stands for the position. Equal positions have the same one,
+     and two different positions almost never do. *)
+  val hash : position -> Word64.word
 end

@@ -14,7 +14,7 @@ TEST_SRC := $(wildcard engine/tests/*.sml engine/tests/*.mlb)
 # computer. The Python tests also set these limits themselves.
 LIMIT := ulimit -v 2097152 && timeout 60
 
-.PHONY: check build test test-engine test-tools test-slow venv clean
+.PHONY: check build test test-engine test-tools test-slow test-time venv clean
 .DELETE_ON_ERROR:
 
 check: build test
@@ -32,6 +32,11 @@ test-tools: $(ENGINE) $(VENV)/.ready
 # Not part of check: exhaustive searches of the larger boards.
 test-slow: $(VENV)/.ready
 	$(LIMIT) $(VENV_PY) -m unittest discover -v -s tools/tests -t tools -p 'slow_*.py'
+
+# Not part of check: 500 games on the clock, with nothing else running.
+GAMES ?= 500
+test-time: $(ENGINE) $(VENV)/.ready
+	ulimit -v 2097152 && cd tools && $(CURDIR)/$(VENV_PY) -m tests.time_engine $(GAMES)
 
 venv: $(VENV)/.ready
 

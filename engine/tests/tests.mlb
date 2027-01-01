@@ -5,4 +5,6 @@ engine-test.sml
 board-test.sml
 protocol-test.sml
 search-test.sml
+deepening-test.sml
+table-test.sml
 run.sml
