@@ -7,5 +7,6 @@ protocol-test.sml
 search-test.sml
 deepening-test.sml
 table-test.sml
+ordering-test.sml
 clock-test.sml
 run.sml

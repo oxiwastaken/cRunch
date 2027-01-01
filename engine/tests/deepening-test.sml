@@ -92,8 +92,15 @@ struct
           if depth < 1 orelse depth > deepest then
             Check.fail (name, "depth is " ^ Int.toString depth)
           else
-            let val plain = scoreName (#score (Plain.search (pos, depth)))
+            let
+              val found = Plain.search (pos, depth)
+              val plain = scoreName (#score found)
             in
+              (* the same move as searching this depth alone, so the depths
+                 before it do not affect the choice *)
+              Check.string (name ^ ", first of the best moves",
+                            SearchTest.moveName (#move found),
+                            SearchTest.moveName move);
               Check.string (name ^ ", score", plain, scoreName score);
               case move of
                 NONE => Check.fail (name, "no move")

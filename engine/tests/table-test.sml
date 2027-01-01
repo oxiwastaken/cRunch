@@ -179,23 +179,25 @@ struct
     end
 
   fun entryName NONE = "nothing"
-    | entryName (SOME {depth, score, bound}) =
+    | entryName (SOME {depth, score, bound, best}) =
         String.concatWith " "
           [ "depth", Int.toString depth, "score", Int.toString score
           , case bound of Table.Exact => "exact" | Table.AtLeast => "at least"
-                        | Table.AtMost => "at most" ]
+                        | Table.AtMost => "at most"
+          , "best", Int.toString best ]
 
   fun runTable () =
     let
       fun check (name, expected, actual) =
         Check.string ("table: " ^ name, entryName expected, entryName actual)
       val table = Table.create 4
-      val a = {depth = 3, score = ~7, bound = Table.AtMost}
-      val b = {depth = 0, score = 999990, bound = Table.AtLeast}
+      val a = {depth = 3, score = ~7, bound = Table.AtMost, best = 612}
+      val b = {depth = 0, score = 999990, bound = Table.AtLeast, best = ~1}
 
       (* Hashes with the high and low bits all used, and an entry for each. *)
       fun hashOf i = (Word64.fromInt i + 0w1) * 0wx9E3779B97F4A7C15
-      fun entryOf i = {depth = i mod 50, score = i, bound = Table.Exact}
+      fun entryOf i = {depth = i mod 50, score = i, bound = Table.Exact,
+                       best = 5000 - i}
       val many = List.tabulate (1000, fn i => i)
       fun store i =
         ( Table.store (table, hashOf i, entryOf i)

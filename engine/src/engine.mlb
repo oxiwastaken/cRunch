@@ -4,6 +4,7 @@ board.sml
 notation.sml
 game.sml
 table.sml
+ordering.sml
 breakthrough.sml
 search.sml
 alpha-beta.sml

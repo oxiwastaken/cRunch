@@ -24,6 +24,23 @@ struct
   (* seen positions, kept between searches, with room for about a million *)
   val table = Table.create 20
 
+  structure Order = Ordering (Game)
+
+  (* hintsFor pos
+     ENSURES: returns [the number of the best move that the table has for pos],
+     or [] if pos is not in the table. The depth of the entry does not matter:
+     a move that was best at another depth is still a good guess *)
+  fun hintsFor (pos : position) : int list =
+    case Table.find (table, Game.hash pos) of
+      NONE => []
+    | SOME {best, ...} => [best]
+
+  (* ordered pos
+     ENSURES: returns the same moves as Game.moves pos, the most promising
+     first *)
+  fun ordered (pos : position) : move list =
+    Order.order (pos, Game.moves pos, hintsFor pos)
+
   (* clear ()
      ENSURES: the table of seen positions is empty *)
   fun clear () : unit = Table.clear table
@@ -54,16 +71,22 @@ struct
           let
             (* bestScore starts at alpha and goes up as better moves are found.
                Once it reaches beta the other side will not let the game get
-               here, so the rest of the moves are skipped *)
-            fun scoreHelper ([] : move list, bestScore : int) = bestScore
-              | scoreHelper (m :: ms, bestScore : int) =
-                  if bestScore >= beta then bestScore
+               here, so the rest of the moves are skipped.
+               bestNum is the number of the move that bestScore came from, or
+               ~1 if no move has been better than alpha *)
+            fun scoreHelper ([] : move list, bestScore : int, bestNum : int) =
+                  (bestScore, bestNum)
+              | scoreHelper (m :: ms, bestScore : int, bestNum : int) =
+                  if bestScore >= beta then (bestScore, bestNum)
                   else
-                    (* the turn passes, so the two swap and change sign *)
-                    scoreHelper (ms,
-                      Int.max (bestScore,
-                               ~(score (Game.play (p, m), d - 1, n + 1,
-                                        ~beta, ~bestScore))))
+                    let
+                      (* the turn passes, so the two swap and change sign *)
+                      val s = ~(score (Game.play (p, m), d - 1, n + 1,
+                                       ~beta, ~bestScore))
+                    in
+                      if s > bestScore then scoreHelper (ms, s, Game.moveNumber m)
+                      else scoreHelper (ms, bestScore, bestNum)
+                    end
             (* a win or loss counts its moves from pos, but the table needs them
                counted from p, since p can come up again in another search *)
             fun scoreToStore (score : int) : int =
@@ -80,7 +103,7 @@ struct
             val known : int option =
               case Table.find (table, Game.hash p) of
                 NONE => NONE
-              | SOME {depth, score, bound} =>
+              | SOME {depth, score, bound, ...} =>
                   if depth <> d then NONE
                   else
                     let
@@ -98,13 +121,14 @@ struct
               SOME s => s
             | NONE =>
                 let
-                  val answer = scoreHelper (Game.moves p, alpha)
+                  val (answer, bestNum) = scoreHelper (ordered p, alpha, ~1)
                 in
                   Table.store (table, Game.hash p,
                     {depth = d, score = scoreToStore answer,
                      bound = if answer >= beta then Table.AtLeast
                              else if answer <= alpha then Table.AtMost
-                             else Table.Exact});
+                             else Table.Exact,
+                     best = bestNum});
                   answer
                 end
           end
@@ -113,20 +137,44 @@ struct
       else if depth = 0 then {score = Game.evaluate pos, move = NONE}
       else
         let
+          (* how far down Game.moves a move is *)
+          val numbers = map Game.moveNumber (Game.moves pos)
+          fun place (m : move) : int =
+            let
+              fun count (n :: ns, i) =
+                    if n = Game.moveNumber m then i else count (ns, i + 1)
+                | count ([], i) = i
+            in
+              count (numbers, 0)
+            end
           val (best : int, bestMove) =
             foldl (fn (m, (best, bestMove)) =>
                     let
-                      (* best is alpha here, and beta is win + 1, which no
+                      (* when several moves get the best score, the first one
+                         in Game.moves is played, whatever order they are tried
+                         in. So a move from before bestMove only has to equal
+                         best, and any other has to beat it *)
+                      val toBeat =
+                        case bestMove of
+                          NONE => best
+                        | SOME b => if place m < place b then best - 1 else best
+                      (* toBeat is alpha here, and beta is win + 1, which no
                          score reaches *)
                       val s = ~(score (Game.play (pos, m), depth - 1, 1,
-                                       ~win - 1, ~best))
+                                       ~win - 1, ~toBeat))
                     in
-                      (* a skipped move can come back equal to best when it is
+                      (* a skipped move can come back equal to toBeat when it is
                          really worse, so only a higher score counts *)
-                      if s > best then (s, SOME m) else (best, bestMove)
+                      if s > toBeat then (s, SOME m) else (best, bestMove)
                     end)
-              (~win - 1, NONE) (Game.moves pos)
+              (~win - 1, NONE) (ordered pos)
         in
+          (* so that the next depth starts with bestMove. No move was skipped
+             here, so the score is exact. pos is 0 moves after itself, so a win
+             or loss is already counted from it *)
+          Table.store (table, Game.hash pos,
+            {depth = depth, score = best, bound = Table.Exact,
+             best = case bestMove of SOME m => Game.moveNumber m | NONE => ~1});
           {score = best, move = bestMove}
         end
     end
@@ -134,8 +182,9 @@ struct
   (* search (pos, depth)
      REQUIRES: depth >= 0
      ENSURES: returns the same score as Search.search (pos, depth), and a move
-     that gets it. If several moves get it, any of them will do.
-     Moves are tried in the order that Game.moves gives them. Once a position
+     that gets it. If several moves get it, it is the first of them in
+     Game.moves, so the order they are tried in changes only the time taken.
+     Moves are tried in the order that ordered gives them. Once a position
      is known to be no better for the side to move than something the other
      side can already get elsewhere, or only just as good, the rest of its
      moves are not looked at. *)

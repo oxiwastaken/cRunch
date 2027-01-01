@@ -11,6 +11,17 @@ sig
   (* The position after a legal move, with the other side to move. *)
   val play : position * move -> position
 
+  (* What a move does at once: win the game, capture without winning, or
+     neither. *)
+  datatype kind = Win | Capture | Quiet
+
+  (* What a legal move does. *)
+  val kind : position * move -> kind
+
+  (* A number for a move, 0 or more, so that moves can be kept in arrays. Two
+     different moves in the same position never have the same one. *)
+  val moveNumber : move -> int
+
   (* True once the game is over. The side to move has then lost. *)
   val finished : position -> bool
 

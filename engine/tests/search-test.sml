@@ -19,6 +19,15 @@ struct
     | play (Over, _) = raise Fail "played on after the end"
     | play (Skip, _) = skipped ()
 
+  datatype kind = Win | Capture | Quiet
+
+  (* Does not look at a Skip, only at the move that leads there. *)
+  fun kind (At (_, next), i) =
+        (case List.nth (next, i) of Over => Win | _ => Quiet)
+    | kind _ = raise Fail "no moves here"
+
+  fun moveNumber i = i
+
   (* Depends on the whole tree, so only equal trees share a hash. *)
   fun hash Over = 0w1
     | hash Skip = 0w2
@@ -301,6 +310,9 @@ struct
       else s
     end
 
+  fun moveName NONE = "no move"
+    | moveName (SOME m) = Notation.moveName m
+
   (* 250 random positions at each depth from 1 to 4, half of them on small
      boards. The scores must be the same, and playing the move that was found
      must really lead to that score. *)
@@ -328,6 +340,9 @@ struct
                Check.string (here ^ ", move " ^ Notation.moveName move,
                              scoreName (#score plain),
                              scoreName (reached (pos, move, depth))));
+          (* plain search plays the first of the best moves in Board.moves *)
+          Check.string (here ^ ", first of the best moves",
+                        moveName (#move plain), moveName (#move pruned));
           if m <= n then ()
           else Check.fail (here, "looked at more positions than plain search");
           (plainNodes + n, nodes + m)
